@@ -5,7 +5,10 @@ description = "Question answering over the public NASA lessons learned, with cit
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
+    "beautifulsoup4>=4.15.0",
     "httpx>=0.29.0",
+    "lxml>=6.1.0",
+    "pydantic>=2.14.4",
 ]
 
 [build-system]
