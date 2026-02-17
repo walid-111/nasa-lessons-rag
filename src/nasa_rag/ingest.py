@@ -29,7 +29,7 @@ def html_to_text(raw: str | None) -> str:
     """Turn an HTML fragment into clean plain text."""
     if not raw:
         return ""
-    soup = BeautifulSoup(raw, "lxml")
+    soup = BeautifulSoup(raw, "html.parser")
     for br in soup.find_all("br"):
         br.replace_with("\n")
     text = soup.get_text(separator="\n")
