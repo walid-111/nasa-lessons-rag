@@ -1,5 +1,6 @@
 """Step 1: download the NASA lessons learned and clean them."""
 
+import html
 import json
 from pathlib import Path
 
@@ -13,6 +14,8 @@ SOURCE_URL = (
 )
 RAW_PATH = Path("data/raw/llis_lessons.jsonl")
 CLEAN_PATH = Path("data/processed/lessons.jsonl")
+
+MISSING = {"", "None", "Not Specified", "Not Applicable"}
 
 
 def download(url: str, dest: Path) -> None:
@@ -37,6 +40,13 @@ def html_to_text(raw: str | None) -> str:
     return "\n".join(line for line in lines if line)
 
 
+def clean_field(raw: str | None) -> str | None:
+    """Decode '&raquo;' into '»', and turn 'None' or 'Not Specified' into None."""
+    if raw is None or raw.strip() in MISSING:
+        return None
+    return html.unescape(raw).strip()
+
+
 def to_lesson(record: dict) -> Lesson | None:
     """Build a clean Lesson from one raw record, or None if it has no content."""
     driving_event = html_to_text(record.get("driving_event"))
@@ -44,12 +54,13 @@ def to_lesson(record: dict) -> Lesson | None:
     recommendation = html_to_text(record.get("recommendation"))
     if not (driving_event or lesson or recommendation):
         return None
+    title = clean_field(record.get("title")) or f"Lesson {record['id']}"
     return Lesson(
         id=int(record["id"]),
-        title=record.get("title") or f"Lesson {record['id']}",
+        title=title,
         date=record["date"],
-        org=record.get("org") or "Unknown",
-        program_phase=record.get("program_phase"),
+        org=clean_field(record.get("org")) or "Unknown",
+        program_phase=clean_field(record.get("program_phase")),
         url=record["live_url"],
         driving_event=driving_event,
         lesson=lesson,
