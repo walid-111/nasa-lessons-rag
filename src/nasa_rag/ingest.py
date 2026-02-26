@@ -1,11 +1,14 @@
 """Step 1: download the NASA lessons learned and clean them."""
 
+import argparse
 import html
 import json
+import logging
 from pathlib import Path
 
 import httpx
 from bs4 import BeautifulSoup
+from pydantic import ValidationError
 
 from nasa_rag.models import Lesson
 
@@ -16,6 +19,8 @@ RAW_PATH = Path("data/raw/llis_lessons.jsonl")
 CLEAN_PATH = Path("data/processed/lessons.jsonl")
 
 MISSING = {"", "None", "Not Specified", "Not Applicable"}
+
+logger = logging.getLogger(__name__)
 
 
 def download(url: str, dest: Path) -> None:
@@ -69,14 +74,24 @@ def to_lesson(record: dict) -> Lesson | None:
 
 
 def parse(raw_path: Path) -> list[Lesson]:
-    """Read the raw file and return the lessons, sorted by id."""
+    """Read the raw file and return the valid lessons, sorted by id."""
     lessons: dict[int, Lesson] = {}
+    skipped = 0
     with raw_path.open(encoding="utf-8") as file:
-        for line in file:
-            if line.strip():
+        for line_no, line in enumerate(file, start=1):
+            if not line.strip():
+                continue
+            try:
                 lesson = to_lesson(json.loads(line))
-                if lesson is not None:
-                    lessons[lesson.id] = lesson
+            except (json.JSONDecodeError, KeyError, ValidationError) as error:
+                logger.warning("Line %d skipped: %s", line_no, error)
+                skipped += 1
+                continue
+            if lesson is None:
+                skipped += 1
+                continue
+            lessons[lesson.id] = lesson
+    logger.info("%d lessons kept, %d skipped", len(lessons), skipped)
     return sorted(lessons.values(), key=lambda item: item.id)
 
 
@@ -89,11 +104,19 @@ def save(lessons: list[Lesson], dest: Path) -> None:
 
 
 def main() -> None:
-    if not RAW_PATH.exists():
+    parser = argparse.ArgumentParser(description="Download and clean NASA lessons.")
+    parser.add_argument(
+        "--refresh", action="store_true", help="download again even if cached"
+    )
+    args = parser.parse_args()
+    logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
+
+    if args.refresh or not RAW_PATH.exists():
+        logger.info("Downloading %s", SOURCE_URL)
         download(SOURCE_URL, RAW_PATH)
     lessons = parse(RAW_PATH)
     save(lessons, CLEAN_PATH)
-    print(f"{len(lessons)} lessons saved to {CLEAN_PATH}")
+    logger.info("Saved to %s", CLEAN_PATH)
 
 
 if __name__ == "__main__":
