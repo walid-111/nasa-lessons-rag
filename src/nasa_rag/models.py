@@ -17,3 +17,14 @@ class Lesson(BaseModel):
     driving_event: str
     lesson: str
     recommendation: str
+
+
+class Chunk(BaseModel):
+    """A piece of a lesson, small enough to be searched and read by the LLM."""
+
+    lesson_id: int
+    title: str
+    year: int
+    org: str
+    url: str
+    text: str
