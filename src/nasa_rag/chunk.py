@@ -44,7 +44,7 @@ def group(paragraphs: list[str]) -> list[str]:
 
 
 def split(lesson: Lesson) -> list[Chunk]:
-    """Cut one lesson into chunks."""
+    """Cut one lesson into chunks. Each chunk starts with the title."""
     return [
         Chunk(
             lesson_id=lesson.id,
@@ -52,7 +52,7 @@ def split(lesson: Lesson) -> list[Chunk]:
             year=lesson.date.year,
             org=lesson.org,
             url=str(lesson.url),
-            text=text,
+            text=f"{lesson.title}\n{text}",
         )
         for text in group(to_paragraphs(lesson))
     ]
