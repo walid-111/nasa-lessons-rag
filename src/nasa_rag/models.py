@@ -28,3 +28,10 @@ class Chunk(BaseModel):
     org: str
     url: str
     text: str
+
+
+class SearchResult(BaseModel):
+    """A chunk found by the search, with its score."""
+
+    chunk: Chunk
+    score: float
