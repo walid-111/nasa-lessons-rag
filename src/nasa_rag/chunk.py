@@ -5,7 +5,7 @@ from pathlib import Path
 
 from nasa_rag.models import Chunk, Lesson
 
-MAX_CHARS = 2000
+MAX_CHARS = 1500
 
 
 def load_lessons(path: Path) -> list[Lesson]:
