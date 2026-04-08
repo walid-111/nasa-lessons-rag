@@ -11,7 +11,7 @@ from nasa_rag.ingest import CLEAN_PATH
 QDRANT_PATH = "data/qdrant"
 COLLECTION = "nasa_lessons"
 MODEL_CACHE = "data/models"
-DENSE_MODEL = "BAAI/bge-small-en-v1.5"
+DENSE_MODEL = "BAAI/bge-base-en-v1.5"
 BATCH_SIZE = 64
 
 logger = logging.getLogger(__name__)
