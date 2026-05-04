@@ -2,7 +2,7 @@
 
 import logging
 
-from fastembed import TextEmbedding
+from fastembed import SparseTextEmbedding, TextEmbedding
 from qdrant_client import QdrantClient, models
 
 from nasa_rag.chunk import load_lessons, split
@@ -12,6 +12,7 @@ QDRANT_PATH = "data/qdrant"
 COLLECTION = "nasa_lessons"
 MODEL_CACHE = "data/models"
 DENSE_MODEL = "BAAI/bge-small-en-v1.5"
+SPARSE_MODEL = "Qdrant/bm25"
 BATCH_SIZE = 64
 
 logger = logging.getLogger(__name__)
@@ -23,7 +24,7 @@ def get_client() -> QdrantClient:
 
 
 def create_collection(client: QdrantClient, dense_size: int) -> None:
-    """Start from an empty collection."""
+    """Start from an empty collection with two vectors per chunk."""
     if client.collection_exists(COLLECTION):
         client.delete_collection(COLLECTION)
     client.create_collection(
@@ -32,6 +33,9 @@ def create_collection(client: QdrantClient, dense_size: int) -> None:
             "dense": models.VectorParams(
                 size=dense_size, distance=models.Distance.COSINE
             )
+        },
+        sparse_vectors_config={
+            "bm25": models.SparseVectorParams(modifier=models.Modifier.IDF)
         },
     )
 
@@ -45,19 +49,27 @@ def main() -> None:
     logger.info("%d lessons cut into %d chunks", len(lessons), len(chunks))
 
     dense_model = TextEmbedding(DENSE_MODEL, MODEL_CACHE)
+    sparse_model = SparseTextEmbedding(SPARSE_MODEL, MODEL_CACHE)
     client = get_client()
     create_collection(client, dense_model.embedding_size)
 
     for start in range(0, len(chunks), BATCH_SIZE):
         batch = chunks[start : start + BATCH_SIZE]
-        vectors = dense_model.embed([chunk.text for chunk in batch])
+        texts = [chunk.text for chunk in batch]
+        dense_vectors = dense_model.embed(texts)
+        sparse_vectors = sparse_model.embed(texts)
         points = [
             models.PointStruct(
                 id=start + position,
-                vector={"dense": vector.tolist()},
+                vector={
+                    "dense": dense.tolist(),
+                    "bm25": models.SparseVector(**sparse.as_object()),
+                },
                 payload=chunk.model_dump(),
             )
-            for position, (chunk, vector) in enumerate(zip(batch, vectors, strict=True))
+            for position, (chunk, dense, sparse) in enumerate(
+                zip(batch, dense_vectors, sparse_vectors, strict=True)
+            )
         ]
         client.upsert(COLLECTION, points)
         logger.info("%d / %d chunks indexed", start + len(batch), len(chunks))
