@@ -1,28 +1,60 @@
 """Step 4: find the best chunks for a question."""
 
 import sys
+from typing import Literal
 
-from fastembed import TextEmbedding
+from fastembed import SparseTextEmbedding, TextEmbedding
+from qdrant_client import models
 
-from nasa_rag.index import COLLECTION, DENSE_MODEL, MODEL_CACHE, get_client
+from nasa_rag.index import (
+    COLLECTION,
+    DENSE_MODEL,
+    MODEL_CACHE,
+    SPARSE_MODEL,
+    get_client,
+)
 from nasa_rag.models import Chunk, SearchResult
 
 TOP_K = 5
+CANDIDATES = 20
+
+Mode = Literal["dense", "bm25", "hybrid"]
 
 
 class Searcher:
-    """Loads the model once, then answers many searches."""
+    """Loads the models once, then answers many searches."""
 
     def __init__(self) -> None:
         self.client = get_client()
         self.dense_model = TextEmbedding(DENSE_MODEL, MODEL_CACHE)
+        self.sparse_model = SparseTextEmbedding(SPARSE_MODEL, MODEL_CACHE)
 
-    def search(self, question: str, top_k: int = TOP_K) -> list[SearchResult]:
+    def search(
+        self, question: str, mode: Mode = "hybrid", top_k: int = TOP_K
+    ) -> list[SearchResult]:
         """Return the best chunks, best first."""
+        return self._query_qdrant(question, mode)[:top_k]
+
+    def _query_qdrant(self, question: str, mode: Mode) -> list[SearchResult]:
+        """Ask Qdrant for the candidates, by meaning, by keywords or both."""
         dense = next(iter(self.dense_model.query_embed(question))).tolist()
-        response = self.client.query_points(
-            COLLECTION, query=dense, using="dense", limit=top_k
-        )
+        sparse = next(iter(self.sparse_model.query_embed(question)))
+        bm25 = models.SparseVector(**sparse.as_object())
+        limit = CANDIDATES
+
+        if mode == "dense":
+            query = {"query": dense, "using": "dense"}
+        elif mode == "bm25":
+            query = {"query": bm25, "using": "bm25"}
+        else:
+            query = {
+                "prefetch": [
+                    models.Prefetch(query=dense, using="dense", limit=limit),
+                    models.Prefetch(query=bm25, using="bm25", limit=limit),
+                ],
+                "query": models.FusionQuery(fusion=models.Fusion.RRF),
+            }
+        response = self.client.query_points(COLLECTION, limit=limit, **query)
         return [
             SearchResult(chunk=Chunk(**point.payload), score=point.score)
             for point in response.points
