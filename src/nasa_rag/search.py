@@ -52,7 +52,7 @@ class Searcher:
                     models.Prefetch(query=dense, using="dense", limit=limit),
                     models.Prefetch(query=bm25, using="bm25", limit=limit),
                 ],
-                "query": models.FusionQuery(fusion=models.Fusion.DBSF),
+                "query": models.FusionQuery(fusion=models.Fusion.RRF),
             }
         response = self.client.query_points(COLLECTION, limit=limit, **query)
         return [
