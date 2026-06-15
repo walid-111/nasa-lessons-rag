@@ -4,6 +4,7 @@ import sys
 from typing import Literal
 
 from fastembed import SparseTextEmbedding, TextEmbedding
+from fastembed.rerank.cross_encoder import TextCrossEncoder
 from qdrant_client import models
 
 from nasa_rag.index import (
@@ -17,8 +18,9 @@ from nasa_rag.models import Chunk, SearchResult
 
 TOP_K = 5
 CANDIDATES = 20
+RERANK_MODEL = "Xenova/ms-marco-MiniLM-L-6-v2"
 
-Mode = Literal["dense", "bm25", "hybrid"]
+Mode = Literal["dense", "bm25", "hybrid", "rerank"]
 
 
 class Searcher:
@@ -28,12 +30,16 @@ class Searcher:
         self.client = get_client()
         self.dense_model = TextEmbedding(DENSE_MODEL, MODEL_CACHE)
         self.sparse_model = SparseTextEmbedding(SPARSE_MODEL, MODEL_CACHE)
+        self.reranker = TextCrossEncoder(RERANK_MODEL, MODEL_CACHE)
 
     def search(
-        self, question: str, mode: Mode = "hybrid", top_k: int = TOP_K
+        self, question: str, mode: Mode = "rerank", top_k: int = TOP_K
     ) -> list[SearchResult]:
         """Return the best chunks, best first."""
-        return self._query_qdrant(question, mode)[:top_k]
+        results = self._query_qdrant(question, mode)
+        if mode == "rerank":
+            results = self._rerank(question, results)
+        return results[:top_k]
 
     def _query_qdrant(self, question: str, mode: Mode) -> list[SearchResult]:
         """Ask Qdrant for the candidates, by meaning, by keywords or both."""
@@ -59,6 +65,16 @@ class Searcher:
             SearchResult(chunk=Chunk(**point.payload), score=point.score)
             for point in response.points
         ]
+
+    def _rerank(self, question: str, results: list[SearchResult]) -> list[SearchResult]:
+        """Score each chunk again with a more precise model."""
+        texts = [result.chunk.text for result in results]
+        scores = self.reranker.rerank(question, texts)
+        rescored = [
+            SearchResult(chunk=result.chunk, score=score)
+            for result, score in zip(results, scores, strict=True)
+        ]
+        return sorted(rescored, key=lambda result: result.score, reverse=True)
 
 
 def main() -> None:
