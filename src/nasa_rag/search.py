@@ -18,7 +18,7 @@ from nasa_rag.models import Chunk, SearchResult
 
 TOP_K = 5
 CANDIDATES = 20
-RERANK_MODEL = "Xenova/ms-marco-MiniLM-L-6-v2"
+RERANK_MODEL = "BAAI/bge-reranker-base"
 
 Mode = Literal["dense", "bm25", "hybrid", "rerank"]
 
