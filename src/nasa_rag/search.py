@@ -35,11 +35,11 @@ class Searcher:
     def search(
         self, question: str, mode: Mode = "rerank", top_k: int = TOP_K
     ) -> list[SearchResult]:
-        """Return the best chunks, best first."""
+        """Return the best chunks, best first, with one chunk per lesson."""
         results = self._query_qdrant(question, mode)
         if mode == "rerank":
             results = self._rerank(question, results)
-        return results[:top_k]
+        return keep_best_per_lesson(results)[:top_k]
 
     def _query_qdrant(self, question: str, mode: Mode) -> list[SearchResult]:
         """Ask Qdrant for the candidates, by meaning, by keywords or both."""
@@ -75,6 +75,14 @@ class Searcher:
             for result, score in zip(results, scores, strict=True)
         ]
         return sorted(rescored, key=lambda result: result.score, reverse=True)
+
+
+def keep_best_per_lesson(results: list[SearchResult]) -> list[SearchResult]:
+    """Keep only the first (best) chunk of each lesson."""
+    best: dict[int, SearchResult] = {}
+    for result in results:
+        best.setdefault(result.chunk.lesson_id, result)
+    return list(best.values())
 
 
 def main() -> None:
