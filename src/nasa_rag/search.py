@@ -7,18 +7,9 @@ from fastembed import SparseTextEmbedding, TextEmbedding
 from fastembed.rerank.cross_encoder import TextCrossEncoder
 from qdrant_client import models
 
-from nasa_rag.index import (
-    COLLECTION,
-    DENSE_MODEL,
-    MODEL_CACHE,
-    SPARSE_MODEL,
-    get_client,
-)
+from nasa_rag.config import settings
+from nasa_rag.index import get_client
 from nasa_rag.models import Chunk, SearchResult
-
-TOP_K = 5
-CANDIDATES = 20
-RERANK_MODEL = "Xenova/ms-marco-MiniLM-L-6-v2"
 
 Mode = Literal["dense", "bm25", "hybrid", "rerank"]
 
@@ -28,12 +19,14 @@ class Searcher:
 
     def __init__(self) -> None:
         self.client = get_client()
-        self.dense_model = TextEmbedding(DENSE_MODEL, MODEL_CACHE)
-        self.sparse_model = SparseTextEmbedding(SPARSE_MODEL, MODEL_CACHE)
-        self.reranker = TextCrossEncoder(RERANK_MODEL, MODEL_CACHE)
+        self.dense_model = TextEmbedding(settings.dense_model, settings.model_cache)
+        self.sparse_model = SparseTextEmbedding(
+            settings.sparse_model, settings.model_cache
+        )
+        self.reranker = TextCrossEncoder(settings.rerank_model, settings.model_cache)
 
     def search(
-        self, question: str, mode: Mode = "rerank", top_k: int = TOP_K
+        self, question: str, mode: Mode = "rerank", top_k: int = settings.top_k
     ) -> list[SearchResult]:
         """Return the best chunks, best first, with one chunk per lesson."""
         results = self._query_qdrant(question, mode)
@@ -46,7 +39,7 @@ class Searcher:
         dense = next(iter(self.dense_model.query_embed(question))).tolist()
         sparse = next(iter(self.sparse_model.query_embed(question)))
         bm25 = models.SparseVector(**sparse.as_object())
-        limit = CANDIDATES
+        limit = settings.candidates
 
         if mode == "dense":
             query = {"query": dense, "using": "dense"}
@@ -60,7 +53,7 @@ class Searcher:
                 ],
                 "query": models.FusionQuery(fusion=models.Fusion.RRF),
             }
-        response = self.client.query_points(COLLECTION, limit=limit, **query)
+        response = self.client.query_points(settings.collection, limit=limit, **query)
         return [
             SearchResult(chunk=Chunk(**point.payload), score=point.score)
             for point in response.points

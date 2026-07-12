@@ -6,13 +6,9 @@ from fastembed import SparseTextEmbedding, TextEmbedding
 from qdrant_client import QdrantClient, models
 
 from nasa_rag.chunk import load_lessons, split
+from nasa_rag.config import settings
 from nasa_rag.ingest import CLEAN_PATH
 
-QDRANT_PATH = "data/qdrant"
-COLLECTION = "nasa_lessons"
-MODEL_CACHE = "data/models"
-DENSE_MODEL = "BAAI/bge-small-en-v1.5"
-SPARSE_MODEL = "Qdrant/bm25"
 BATCH_SIZE = 64
 
 logger = logging.getLogger(__name__)
@@ -20,15 +16,15 @@ logger = logging.getLogger(__name__)
 
 def get_client() -> QdrantClient:
     """Open the database, stored in a local folder."""
-    return QdrantClient(path=QDRANT_PATH)
+    return QdrantClient(path=settings.qdrant_path)
 
 
 def create_collection(client: QdrantClient, dense_size: int) -> None:
     """Start from an empty collection with two vectors per chunk."""
-    if client.collection_exists(COLLECTION):
-        client.delete_collection(COLLECTION)
+    if client.collection_exists(settings.collection):
+        client.delete_collection(settings.collection)
     client.create_collection(
-        COLLECTION,
+        settings.collection,
         vectors_config={
             "dense": models.VectorParams(
                 size=dense_size, distance=models.Distance.COSINE
@@ -48,8 +44,8 @@ def main() -> None:
     chunks = [chunk for lesson in lessons for chunk in split(lesson)]
     logger.info("%d lessons cut into %d chunks", len(lessons), len(chunks))
 
-    dense_model = TextEmbedding(DENSE_MODEL, MODEL_CACHE)
-    sparse_model = SparseTextEmbedding(SPARSE_MODEL, MODEL_CACHE)
+    dense_model = TextEmbedding(settings.dense_model, settings.model_cache)
+    sparse_model = SparseTextEmbedding(settings.sparse_model, settings.model_cache)
     client = get_client()
     create_collection(client, dense_model.embedding_size)
 
@@ -71,7 +67,7 @@ def main() -> None:
                 zip(batch, dense_vectors, sparse_vectors, strict=True)
             )
         ]
-        client.upsert(COLLECTION, points)
+        client.upsert(settings.collection, points)
         logger.info("%d / %d chunks indexed", start + len(batch), len(chunks))
 
     client.close()
