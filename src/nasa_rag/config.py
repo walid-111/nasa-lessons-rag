@@ -20,5 +20,10 @@ class Settings(BaseSettings):
     candidates: int = 20
     top_k: int = 5
 
+    # LLM. Any server that speaks the OpenAI API works.
+    llm_base_url: str = "http://localhost:11434/v1"
+    llm_model: str = "llama3.2:3b"
+    llm_max_tokens: int = 300
+
 
 settings = Settings()
