@@ -32,7 +32,7 @@ async def stream_llm(messages: list[dict]) -> AsyncIterator[str]:
     body = {
         "model": settings.llm_model,
         "messages": messages,
-        "temperature": 0.3,
+        "temperature": 0,
         "max_tokens": settings.llm_max_tokens,
         "stream": True,
     }
