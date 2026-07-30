@@ -60,12 +60,13 @@ class Searcher:
         ]
 
     def _rerank(self, question: str, results: list[SearchResult]) -> list[SearchResult]:
-        """Score each chunk again with a more precise model."""
+        """Score each chunk with a more precise model and drop the weak ones."""
         texts = [result.chunk.text for result in results]
         scores = self.reranker.rerank(question, texts)
         rescored = [
             SearchResult(chunk=result.chunk, score=score)
             for result, score in zip(results, scores, strict=True)
+            if score >= settings.min_score
         ]
         return sorted(rescored, key=lambda result: result.score, reverse=True)
 
