@@ -1,4 +1,4 @@
-"""Step 7: measure the quality of the search."""
+"""Step 7: measure the quality of the search and of the refusal."""
 
 import time
 from pathlib import Path
@@ -7,13 +7,14 @@ from typing import get_args
 
 from pydantic import BaseModel
 
+from nasa_rag.config import settings
 from nasa_rag.search import Mode, Searcher
 
 QUESTIONS_PATH = Path("eval/questions.jsonl")
 
 
 class Question(BaseModel):
-    """A test question and the lessons that answer it."""
+    """A test question. No lesson_ids means that NASA has no answer to it."""
 
     question: str
     lesson_ids: list[int]
@@ -28,7 +29,7 @@ def find_rank(found: list[int], expected: list[int]) -> int:
 
 
 def evaluate_search(searcher: Searcher, questions: list[Question]) -> list[str]:
-    """Compare the search modes."""
+    """Compare the four search modes on the questions that have an answer."""
     lines = [
         "| Search | Hit@1 | Hit@5 | MRR@10 | Median time |",
         "|---|---|---|---|---|",
@@ -51,13 +52,34 @@ def evaluate_search(searcher: Searcher, questions: list[Question]) -> list[str]:
     return lines
 
 
+def evaluate_threshold(
+    searcher: Searcher, answerable: list[Question], unanswerable: list[Question]
+) -> list[str]:
+    """Check that min_score lets good questions in and keeps the others out."""
+
+    def accepted(item: Question) -> bool:
+        return len(searcher.search(item.question)) > 0
+
+    kept = sum(accepted(item) for item in answerable)
+    refused = sum(not accepted(item) for item in unanswerable)
+    return [
+        f"- Questions with an answer that pass: {kept} / {len(answerable)}",
+        f"- Questions without an answer that are refused: "
+        f"{refused} / {len(unanswerable)}",
+    ]
+
+
 def main() -> None:
     with QUESTIONS_PATH.open(encoding="utf-8") as file:
         questions = [Question.model_validate_json(line) for line in file]
+    answerable = [item for item in questions if item.lesson_ids]
+    unanswerable = [item for item in questions if not item.lesson_ids]
 
     searcher = Searcher()
-    report = [f"## Search ({len(questions)} questions)", ""]
-    report += evaluate_search(searcher, questions)
+    report = [f"## Search ({len(answerable)} questions)", ""]
+    report += evaluate_search(searcher, answerable)
+    report += ["", f"## Refusal (min_score = {settings.min_score})", ""]
+    report += evaluate_threshold(searcher, answerable, unanswerable)
     print("\n".join(report))
 
 
