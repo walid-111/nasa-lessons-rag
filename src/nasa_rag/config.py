@@ -19,7 +19,7 @@ class Settings(BaseSettings):
     # Search.
     candidates: int = 20
     top_k: int = 5
-    min_score: float = -1.0  # reranker score under which a chunk is ignored
+    min_score: float = -4.0  # reranker score under which a chunk is ignored
 
     # LLM. Any server that speaks the OpenAI API works.
     llm_base_url: str = "http://localhost:11434/v1"
