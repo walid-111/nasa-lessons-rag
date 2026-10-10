@@ -1,11 +1,13 @@
 """Step 6: the web API and the web page."""
 
 import json
+import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Annotated
 
+import httpx
 from fastapi import FastAPI, Query, Request
 from fastapi.responses import FileResponse, StreamingResponse
 
@@ -13,6 +15,8 @@ from nasa_rag.generate import answer
 from nasa_rag.search import Searcher
 
 INDEX_HTML = Path(__file__).parent / "static" / "index.html"
+
+logger = logging.getLogger(__name__)
 
 
 @asynccontextmanager
@@ -50,8 +54,12 @@ async def events(searcher: Searcher, question: str) -> AsyncIterator[str]:
     """Produce the events: one 'sources', many 'token', one 'done'."""
     results = searcher.search(question)
     yield sse("sources", [result.model_dump() for result in results])
-    async for text in answer(question, results):
-        yield sse("token", text)
+    try:
+        async for text in answer(question, results):
+            yield sse("token", text)
+    except httpx.HTTPError:
+        logger.exception("LLM call failed")
+        yield sse("failed", "The language model is not available.")
     yield sse("done", None)
 
 

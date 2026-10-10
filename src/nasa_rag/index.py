@@ -16,7 +16,7 @@ logger = logging.getLogger(__name__)
 
 def get_client() -> QdrantClient:
     """Open the database, stored in a local folder."""
-    return QdrantClient(path=settings.qdrant_path)
+    return QdrantClient(path=settings.qdrant_path, force_disable_check_same_thread=True)
 
 
 def create_collection(client: QdrantClient, dense_size: int) -> None:
