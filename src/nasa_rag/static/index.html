@@ -96,6 +96,7 @@ function ask(question) {
     $("answer").textContent = "Writing the answer…";
   });
   stream.addEventListener("token", (event) => write(JSON.parse(event.data)));
+  stream.addEventListener("failed", (event) => write(JSON.parse(event.data)));
   stream.addEventListener("done", stop);
   stream.onerror = () => {
     write(" The connection was lost. Please try again.");

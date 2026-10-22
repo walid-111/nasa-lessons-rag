@@ -9,6 +9,7 @@ from typing import Annotated
 
 import httpx
 from fastapi import FastAPI, Query, Request
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, StreamingResponse
 
 from nasa_rag.generate import answer
@@ -52,7 +53,7 @@ async def ask(
 
 async def events(searcher: Searcher, question: str) -> AsyncIterator[str]:
     """Produce the events: one 'sources', many 'token', one 'done'."""
-    results = searcher.search(question)
+    results = await run_in_threadpool(searcher.search, question)
     yield sse("sources", [result.model_dump() for result in results])
     try:
         async for text in answer(question, results):
