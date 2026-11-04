@@ -1,5 +1,9 @@
-"""Step 7: measure the quality of the search and of the refusal."""
+"""Step 7: measure the quality of the search and of the answers."""
 
+import argparse
+import asyncio
+import json
+import re
 import time
 from pathlib import Path
 from statistics import mean, median
@@ -8,9 +12,11 @@ from typing import get_args
 from pydantic import BaseModel
 
 from nasa_rag.config import settings
+from nasa_rag.generate import NOT_FOUND, answer
 from nasa_rag.search import Mode, Searcher
 
 QUESTIONS_PATH = Path("eval/questions.jsonl")
+ANSWERS_PATH = Path("eval/answers.jsonl")
 
 
 class Question(BaseModel):
@@ -69,17 +75,53 @@ def evaluate_threshold(
     ]
 
 
+async def evaluate_answers(searcher: Searcher, questions: list[Question]) -> list[str]:
+    """Ask the LLM every question and check the citations of its answers."""
+    right_source, wrong_number, refused, times = 0, 0, 0, []
+    with ANSWERS_PATH.open("w", encoding="utf-8") as file:
+        for item in questions:
+            start = time.perf_counter()
+            results = searcher.search(item.question)
+            text = "".join([part async for part in answer(item.question, results)])
+            times.append(time.perf_counter() - start)
+
+            numbers = {int(number) for number in re.findall(r"\[(\d+)\]", text)}
+            valid = {number for number in numbers if 1 <= number <= len(results)}
+            cited = [results[number - 1].chunk.lesson_id for number in sorted(valid)]
+            right_source += find_rank(cited, item.lesson_ids) > 0
+            wrong_number += numbers != valid
+            refused += NOT_FOUND in text
+            record = {"question": item.question, "answer": text, "cited": cited}
+            file.write(json.dumps(record) + "\n")
+    total = len(questions)
+    return [
+        f"- Model: {settings.llm_model}",
+        f"- Answers that cite the right lesson: {right_source} / {total}",
+        f"- Answers that cite a source that does not exist: {wrong_number} / {total}",
+        f"- Wrong refusals: {refused} / {total}",
+        f"- Median time for a full answer: {median(times):.1f} s",
+    ]
+
+
 def main() -> None:
+    parser = argparse.ArgumentParser(description="Evaluate the RAG.")
+    parser.add_argument("--answers", action="store_true", help="also test the LLM")
+    args = parser.parse_args()
+
     with QUESTIONS_PATH.open(encoding="utf-8") as file:
         questions = [Question.model_validate_json(line) for line in file]
     answerable = [item for item in questions if item.lesson_ids]
     unanswerable = [item for item in questions if not item.lesson_ids]
 
     searcher = Searcher()
-    report = [f"## Search ({len(answerable)} questions)", ""]
+    report = ["# Results", "", f"## Search ({len(answerable)} questions)", ""]
     report += evaluate_search(searcher, answerable)
     report += ["", f"## Refusal (min_score = {settings.min_score})", ""]
     report += evaluate_threshold(searcher, answerable, unanswerable)
+    if args.answers:
+        report += ["", "## Answers", ""]
+        report += asyncio.run(evaluate_answers(searcher, answerable))
+
     print("\n".join(report))
 
 
