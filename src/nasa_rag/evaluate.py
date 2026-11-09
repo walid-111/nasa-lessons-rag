@@ -16,6 +16,7 @@ from nasa_rag.generate import NOT_FOUND, answer
 from nasa_rag.search import Mode, Searcher
 
 QUESTIONS_PATH = Path("eval/questions.jsonl")
+RESULTS_PATH = Path("eval/results.md")
 ANSWERS_PATH = Path("eval/answers.jsonl")
 
 
@@ -122,7 +123,9 @@ def main() -> None:
         report += ["", "## Answers", ""]
         report += asyncio.run(evaluate_answers(searcher, answerable))
 
-    print("\n".join(report))
+    text = "\n".join(report) + "\n"
+    RESULTS_PATH.write_text(text, encoding="utf-8")
+    print(text)
 
 
 if __name__ == "__main__":
