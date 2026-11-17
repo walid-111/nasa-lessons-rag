@@ -6,7 +6,8 @@ from pydantic_settings import BaseSettings
 class Settings(BaseSettings):
     """Default values. Each one can be changed with an environment variable."""
 
-    # Vector database, stored in a local folder.
+    # Vector database. Empty url = database stored in a local folder, no server.
+    qdrant_url: str = ""
     qdrant_path: str = "data/qdrant"
     collection: str = "nasa_lessons"
 

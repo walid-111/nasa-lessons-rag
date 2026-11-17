@@ -15,7 +15,9 @@ logger = logging.getLogger(__name__)
 
 
 def get_client() -> QdrantClient:
-    """Open the database, stored in a local folder."""
+    """Connect to the Qdrant server, or open the local folder."""
+    if settings.qdrant_url:
+        return QdrantClient(url=settings.qdrant_url)
     return QdrantClient(path=settings.qdrant_path, force_disable_check_same_thread=True)
 
 
