@@ -9,7 +9,8 @@ wheels/
 # Virtual environments
 .venv
 
-# Local data
+# Local data and secrets
 data/
+.env
 .DS_Store
 eval/answers.jsonl

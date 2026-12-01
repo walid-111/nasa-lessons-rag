@@ -1,10 +1,12 @@
 """All the settings of the project, in one place."""
 
-from pydantic_settings import BaseSettings
+from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
     """Default values. Each one can be changed with an environment variable."""
+
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
     # Vector database. Empty url = database stored in a local folder, no server.
     qdrant_url: str = ""
@@ -25,6 +27,7 @@ class Settings(BaseSettings):
     # LLM. Any server that speaks the OpenAI API works.
     llm_base_url: str = "http://localhost:11434/v1"
     llm_model: str = "llama3.2:3b"
+    llm_api_key: str = "ollama"
     llm_max_tokens: int = 300
 
 

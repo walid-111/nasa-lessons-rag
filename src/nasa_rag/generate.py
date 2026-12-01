@@ -41,6 +41,7 @@ async def stream_llm(messages: list[dict]) -> AsyncIterator[str]:
         "max_tokens": settings.llm_max_tokens,
         "stream": True,
     }
+    headers = {"Authorization": f"Bearer {settings.llm_api_key}"}
     timeout = httpx.Timeout(10, read=180)
     async with (
         httpx.AsyncClient(timeout=timeout) as client,
@@ -48,6 +49,7 @@ async def stream_llm(messages: list[dict]) -> AsyncIterator[str]:
             "POST",
             f"{settings.llm_base_url}/chat/completions",
             json=body,
+            headers=headers,
         ) as response,
     ):
         response.raise_for_status()
