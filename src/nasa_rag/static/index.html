@@ -25,11 +25,15 @@
   button { font: inherit; cursor: pointer; border-radius: 6px; padding: 12px 20px;
            border: 1px solid var(--accent); background: var(--accent); color: var(--bg); }
   button:disabled { opacity: .5; cursor: wait; }
+  #examples button { display: block; padding: 4px 0; border: 0; background: none;
+                     color: var(--accent); text-align: left; }
   :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   #answer { white-space: pre-wrap; font-size: 18px; }
   ol { list-style: none; margin: 0; padding: 0; }
   li { padding: 12px 0; border-top: 1px solid var(--line); }
   a { color: var(--accent); }
+  summary { cursor: pointer; color: var(--soft); }
+  details p { white-space: pre-wrap; margin: 8px 0 0; }
 </style>
 </head>
 <body>
@@ -43,6 +47,11 @@
            placeholder="Why were the spacewalks of STS-80 cancelled?" required>
     <button id="send">Ask</button>
   </form>
+  <div id="examples">
+    <button type="button">Why did the ion engine of Deep Space 1 stop?</button>
+    <button type="button">How can pedestrians be protected from forklifts?</button>
+    <button type="button">What did lightning do to a deep space antenna site?</button>
+  </div>
 
   <section id="result" hidden>
     <h2>Answer</h2>
@@ -56,17 +65,20 @@
 const $ = (id) => document.getElementById(id);
 
 function showSource(result, position) {
-  const { title, org, year, url } = result.chunk;
+  const { title, org, year, url, text } = result.chunk;
   const item = document.createElement("li");
   const link = document.createElement("a");
   link.href = url;
   link.target = "_blank";
   link.rel = "noopener";
   link.textContent = `[${position + 1}] ${title}`;
-  const info = document.createElement("p");
-  info.className = "soft";
-  info.textContent = `${org}, ${year}`;
-  item.append(link, info);
+  const details = document.createElement("details");
+  const summary = document.createElement("summary");
+  summary.textContent = `${org}, ${year}. Show the text`;
+  const body = document.createElement("p");
+  body.textContent = text;
+  details.append(summary, body);
+  item.append(link, details);
   $("sources").append(item);
 }
 
@@ -107,6 +119,11 @@ function ask(question) {
 $("form").addEventListener("submit", (event) => {
   event.preventDefault();
   ask($("question").value);
+});
+$("examples").addEventListener("click", (event) => {
+  if (event.target.tagName !== "BUTTON" || $("send").disabled) return;
+  $("question").value = event.target.textContent;
+  ask(event.target.textContent);
 });
 </script>
 </body>
