@@ -23,6 +23,20 @@ The 2,117 lessons are cut into 5,760 chunks and stored in Qdrant with two vector
 `ms-marco-MiniLM-L-6-v2`, then `llama3.2:3b` (Ollama) writes the answer. The web page is
 served by FastAPI and the answer is streamed.
 
+## Results
+
+40 test questions, each with its expected lesson, on a 2-core CPU:
+
+| Search | Hit@1 | Hit@5 | Median time |
+|---|---|---|---|
+| Dense only | 62.5% | 85.0% | 23 ms |
+| BM25 only | 67.5% | 92.5% | 33 ms |
+| Hybrid | 75.0% | 95.0% | 39 ms |
+| Hybrid + reranker | **90.0%** | **97.5%** | 880 ms |
+
+10 more questions have no answer in the lessons, and all 10 are refused. The threshold was
+tuned on these same questions, so expect a bit less on new ones.
+
 ## Run it
 
 You need [uv](https://docs.astral.sh/uv/) and [Ollama](https://ollama.com/).
@@ -40,3 +54,27 @@ Only one program can open the local index at a time, so stop the server before r
 
 To use another LLM, copy `.env.example` to `.env` and change the URL and the model. Any
 OpenAI-compatible API works.
+
+## Deploy it
+
+Docker Compose starts the app, a Qdrant server and Ollama:
+
+```bash
+docker compose up -d --build
+docker compose exec ollama ollama pull llama3.2:3b
+docker compose run --rm app python -m nasa_rag.ingest
+docker compose run --rm app python -m nasa_rag.index
+```
+
+The app has no HTTPS and no rate limiting, so put a reverse proxy in front of it before
+opening it to the public.
+
+## Evaluate it
+
+```bash
+uv run python -m nasa_rag.evaluate            # search and refusal
+uv run python -m nasa_rag.evaluate --answers  # also checks the LLM citations
+```
+
+The questions are in `eval/questions.jsonl` and the report goes to `eval/results.md`.
+
