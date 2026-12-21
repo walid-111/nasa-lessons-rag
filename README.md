@@ -78,3 +78,12 @@ uv run python -m nasa_rag.evaluate --answers  # also checks the LLM citations
 
 The questions are in `eval/questions.jsonl` and the report goes to `eval/results.md`.
 
+## Limits
+
+The test set is small, English only, and each question is independent (no conversation
+memory). A small local LLM can still misread a source, which is why the sources are always
+shown.
+
+The lessons come from an [unofficial copy](https://github.com/Oht8wooWi8yait9n/llis) of the
+public NASA database, and each source links to the official page. This project is not
+affiliated with NASA.
